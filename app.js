@@ -16,6 +16,10 @@ const lkey = (s, c, n) => "L" + [s, c, n].map((x) => norm(x).toLowerCase()).join
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const today = () => { const d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); };
 
+// Монгол гарын байрлалаар бичсэн тэмдэгтийг латин үсэг/тоо руу хөрвүүлнэ (ж: "№-\"₮" → "1234")
+const MNK = { "№": "1", "-": "2", '"': "3", "₮": "4", ":": "5", ".": "6", "_": "7", ",": "8", "%": "9", "?": "0", ф: "q", ц: "w", у: "e", ж: "r", э: "t", н: "y", г: "u", ш: "i", ү: "o", з: "p", й: "a", ы: "s", б: "d", ө: "f", а: "g", х: "h", р: "j", о: "k", л: "l", д: ";", п: "'", я: "z", ч: "x", ё: "c", с: "v", м: "b", и: "n", т: "m", ь: ",", в: ".", ю: "/", е: "-", щ: "=" };
+const mnKey = (v) => [...String(v)].map((ch) => { const l = ch.toLowerCase(), m = MNK[l]; return m == null ? ch : ch !== l ? m.toUpperCase() : m; }).join("");
+const pinDigits = (v) => [...String(v)].map((ch) => (/\d/.test(ch) ? ch : /[№\-"₮:._,%?]/.test(ch) ? MNK[ch] : "")).join("").slice(0, 4);
 let me = LS.get("me");          // {key, pin, school, cls, name}
 let rec = me ? LS.get("rec." + me.key, null) : null; // {u:{}, final:null, days:[], upd}
 let cfgSchools = (Array.isArray(window.MT9_SCHOOLS) ? window.MT9_SCHOOLS : []);
@@ -176,7 +180,7 @@ function renderLogin() {
       : `<input id="lc" placeholder="ж: 9а" value="${esc(pre.c)}" maxlength="20">`;
   };
   drawC(); if (schools.length) $("#ls").addEventListener("change", drawC);
-  $("#lp").addEventListener("input", (e) => (e.target.value = e.target.value.replace(/\D/g, "").slice(0, 4)));
+  $("#lp").addEventListener("input", (e) => (e.target.value = pinDigits(e.target.value)));
   const go = async () => {
     const d = { school: norm($("#ls").value), cls: norm($("#lc").value).toLowerCase(), name: norm($("#ln").value), pin: $("#lp").value.trim() };
     const E = $("#le");
@@ -547,16 +551,19 @@ async function renderTeacher() {
   const tp = LS.get("tpin");
   if (!tp) {
     app.innerHTML = `<div class="wrap"><section class="card" style="max-width:520px;margin:30px auto"><div style="font-size:44px">👩‍🏫</div><h2>Багшийн нэвтрэх хэсэг</h2><p class="mut sm">Анги бүрийн сурагчдын ахиц, нууц тоо, нэгжийн нэгтгэл, хичээлийн холбоосыг харна. Зөвхөн багшийн нууц кодоор нэвтэрнэ.</p>
-    <label>Нууц код <input id="tpw" type="password" autocomplete="current-password"></label><div class="err" id="te"></div><button class="btn" id="tgo">Нэвтрэх</button></section></div>`;
+    <label>Нууц код <input id="tpw" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false"><label class="sm mut" style="display:flex;gap:6px;align-items:center;font-weight:700;margin-top:6px"><input type="checkbox" id="tshow" style="width:auto;min-height:0"> Кодыг харуулах</label></label><div class="err" id="te"></div><button class="btn" id="tgo">Нэвтрэх</button></section></div>`;
     const go = async () => {
-      const v = $("#tpw").value;
+      const raw = $("#tpw").value.trim(), tries = [...new Set([raw, mnKey(raw)])].filter(Boolean);
       try {
-        if (ONLINE) { const r = await post({ action: "tlogin", tpin: v }); if (r.error) throw new Error(ERR[r.error] || r.error); }
-        else if (v !== String(window.MT9_OFFLINE_PIN || "")) throw new Error(ERR.tpin);
+        if (!raw) throw new Error("Нууц кодоо оруулна уу.");
+        let v = null;
+        if (ONLINE) { for (const t of tries) { const r = await post({ action: "tlogin", tpin: t }); if (!r.error) { v = t; break; } if (r.error !== "tpin") throw new Error(ERR[r.error] || r.error); } }
+        else { const P = String(window.MT9_OFFLINE_PIN || "").trim().toUpperCase(); v = tries.find((t) => t.toUpperCase() === P) || null; }
+        if (v == null) throw new Error(ERR.tpin + (/[а-яөүё№₮]/i.test(raw) ? " Гарын байрлал Монгол (МН) байна — англи (EN) болгоод дахин бичээрэй." : " Том, жижиг үсгийг шалгаарай."));
         LS.set("tpin", v); render();
       } catch (e) { $("#te").textContent = e.message === "Failed to fetch" ? "Сервертэй холбогдсонгүй." : e.message; }
     };
-    $("#tgo").onclick = go; $("#tpw").onkeydown = (e) => e.key === "Enter" && go();
+    $("#tshow").onchange = (e) => ($("#tpw").type = e.target.checked ? "text" : "password"); $("#tgo").onclick = go; $("#tpw").onkeydown = (e) => e.key === "Enter" && go();
     return;
   }
   app.innerHTML = `<p class="loading">Сурагчдын мэдээлэл ачаалж байна…</p>`;
@@ -643,7 +650,7 @@ async function tAction(op, s) {
   if (op === "menu") {
     const r = await dialog(`<h3>${esc(s.name)}</h3><p class="mut">${esc(s.school)} · ${esc(s.cls)} · Нууц тоо <span class="pin">${esc(s.pin)}</span></p>`, [{ label: "Хаах", cls: "ghost" }, { label: "Нууц тоо солих", cls: "ghost" }, { label: "Ахиц тэглэх", cls: "red" }]);
     if (r.i === 0) return;
-    if (r.i === 1) { const p = await dialog(`<h3>Шинэ нууц тоо</h3><input inputmode="numeric" maxlength="4" placeholder="4 оронтой">`, [{ label: "Болих", cls: "ghost" }, { label: "Хадгалах" }]); if (p.i !== 1) return; b.op = "setpin"; b.pin = (p.value || "").trim(); if (!/^\d{4}$/.test(b.pin)) return toast(ERR.pinfmt); }
+    if (r.i === 1) { const p = await dialog(`<h3>Шинэ нууц тоо</h3><input inputmode="numeric" maxlength="4" placeholder="4 оронтой">`, [{ label: "Болих", cls: "ghost" }, { label: "Хадгалах" }]); if (p.i !== 1) return; b.op = "setpin"; b.pin = pinDigits(p.value || ""); if (!/^\d{4}$/.test(b.pin)) return toast(ERR.pinfmt); }
     else { const c = await dialog(`<h3>Ахицыг тэглэх үү?</h3><p>${esc(s.name)}-ийн бүх ахиц устна. Буцаах боломжгүй.</p>`, [{ label: "Болих", cls: "ghost" }, { label: "Тэглэх", cls: "red" }]); if (c.i !== 1) return; b.op = "reset"; }
   } else if (op === "archive") { const c = await dialog(`<h3>Ангиас хасах уу?</h3><p><b>${esc(s.name)}</b> жагсаалтаас хасагдаж, нэвтрэх боломжгүй болно. Мэдээлэл нь хадгалагдах тул дараа сэргээж болно.</p>`, [{ label: "Болих", cls: "ghost" }, { label: "Хасах" }]); if (c.i !== 1) return; }
   else if (op === "delete") { const c = await dialog(`<h3>Бүр мөсөн устгах уу?</h3><p><b>${esc(s.name)}</b>-ийн бүртгэл, бүх ахиц устна. Буцаах боломжгүй.</p>`, [{ label: "Болих", cls: "ghost" }, { label: "Устгах", cls: "red" }]); if (c.i !== 1) return; }
