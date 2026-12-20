@@ -8,4 +8,4 @@ window.MT9_API = "";
 window.MT9_SCHOOLS = [];
 
 // 3) Зөвхөн офлайн горимд багшийн самбарт орох код. Онлайн үед Code.gs доторх TEACHER_PIN хэрэглэгдэнэ.
-window.MT9_OFFLINE_PIN = "1234";
+window.MT9_OFFLINE_PIN = "TUUL1213";
