@@ -73,8 +73,8 @@ function unitProg(r, id) {
   const ls = (x.lessons || []).length;
   const l2 = x.l2 && x.l2.best != null ? x.l2.best : null, l3 = x.l3 && x.l3.best != null ? x.l3.best : null;
   const pct = Math.round((ls / n) * 20 + (x.best != null ? x.best * 0.3 : 0) + (x.lab ? 10 : 0) + (l2 != null ? l2 * 0.15 : 0) + (l3 != null ? l3 * 0.25 : 0));
-  const lv = [x.best != null, !!x.lab && l2 != null, l3 != null];
-  return { ls, n, lab: !!x.lab, best: x.best ?? null, l2, l3, lv, levels: lv.filter(Boolean).length, attempts: x.attempts || 0, pct, done: ls >= n && lv.every(Boolean) };
+  const lv = [x.best != null, l2 != null, l3 != null];
+  return { ls, n, lab: !!x.lab, best: x.best ?? null, l2, l3, lv, levels: lv.filter(Boolean).length, attempts: x.attempts || 0, pct, done: ls >= n && !!x.lab && lv.every(Boolean) };
 }
 function overall(r) {
   const all = U.map((u) => unitProg(r, u.id));
@@ -277,7 +277,7 @@ function renderMe() {
   <div class="scroll"><table class="t"><tr><th>Нэгж</th><th>Хичээл</th><th>1-р түвшин</th><th>2-р түвшин</th><th>3-р түвшин</th><th>Ахиц</th></tr>
   ${U.map((u) => { const p = o.all[u.id - 1]; const f = (v) => (v != null ? `<span class="sc ${scC(v)}">${v}%</span>` : "—"); return `<tr><td><a href="#/unit/${u.id}">${u.code} ${esc(u.short)}</a></td><td>${p.ls}/${p.n}</td><td>${f(p.best)}</td><td>${f(p.l2)}${p.lab ? " 🧪" : ""}</td><td>${f(p.l3)}</td><td style="min-width:110px"><div class="bar" style="--c:${u.color}"><i style="width:${p.pct}%"></i></div></td></tr>`; }).join("")}
   <tr><td><a href="#/quiz">Нэгтгэл сорил</a></td><td></td><td></td><td></td><td>${o.final != null ? o.final + "%" : "—"}</td><td></td><td></td></tr></table></div>
-  <p class="hint">Нэгжийн ахиц = хичээл 20% + 1-р түвшин 30% + 2-р түвшин 25% (лаборатори 10% + даалгавар 15%) + 3-р түвшин 25%. Дараагийн түвшин өмнөх түвшинд ${window.LEVEL_PASS || 60}%-иас дээш авахад нээгдэнэ. ${ONLINE ? "Таны ахиц багшид автоматаар илгээгддэг." : "Сервер тохируулаагүй тул ахиц зөвхөн энэ төхөөрөмжид хадгалагдаж байна."}</p></section></div></div>`;
+  <p class="hint">Нэгжийн ахиц = хичээл 20% + 1-р түвшин 30% + 2-р түвшин 25% (лаборатори 10% + даалгавар 15%) + 3-р түвшин 25%. Түвшин бүрийг нэг удаа гүйцэтгэнэ. ${ONLINE ? "Таны ахиц багшид автоматаар илгээгддэг." : "Сервер тохируулаагүй тул ахиц зөвхөн энэ төхөөрөмжид хадгалагдаж байна."}</p></section></div></div>`;
 }
 
 function setU(id, f) { rec.u = rec.u || {}; const x = (rec.u[id] = rec.u[id] || { lessons: [], lab: false, best: null, attempts: 0 }); f(x); x.at = Date.now(); persist(); nav(); }
@@ -379,7 +379,7 @@ function runQuiz(pane, qs, intro, onDone) {
 }
 const LI = window.LEVEL_INFO || [{ n: 1, name: "1-р түвшин", sub: "" }, { n: 2, name: "2-р түвшин", sub: "" }, { n: 3, name: "3-р түвшин", sub: "" }];
 const PASS = window.LEVEL_PASS || 60;
-function lvOpen(p, n) { return n === 1 || (n === 2 ? (p.best ?? 0) >= PASS : p.lab && (p.l2 ?? 0) >= PASS); }
+function lvOpen() { return true; } // Түвшин бүр нээлттэй, шалгуургүй
 const lvDots = (p) => `<div class="lvdots">${LI.map((L, k) => `<span class="${p.lv[k] ? "on" : ""}" title="${L.name}">${L.n}</span>`).join("")}</div>`;
 function levelPane(u, pane, n) {
   const p = unitProg(rec, u.id), L = LI[n - 1];
@@ -394,7 +394,14 @@ function levelPane(u, pane, n) {
   const qs = n === 1 ? u.quiz : n === 2 ? u.l2 : u.l3;
   const key = n === 1 ? null : "l" + n, prev = n === 1 ? (p.best != null ? { best: p.best, attempts: p.attempts } : null) : ((rec.u || {})[u.id] || {})[key];
   if (n === 2) labPane(u, $("#lvlab"));
-  const intro = `${n === 2 ? "<b>2-р алхам:</b> " : ""}${qs.length} даалгавар. Бүгдийг хийгээд “Шалгах” дар.${prev && prev.best != null ? ` Шилдэг оноо: <b>${prev.best}%</b> (${prev.attempts} оролдлого).` : ""}`;
+  const nextBtn = () => n < 3 ? `<button class="btn" id="nxlv">${n + 1}-р түвшин рүү шилжих →</button>` : U.find((x) => x.id === u.id + 1) ? `<a class="btn" href="#/unit/${u.id + 1}">Дараагийн нэгж →</a>` : `<a class="btn" href="#/quiz">Нэгтгэл сорил →</a>`;
+  const wireNext = () => { const b = $("#nxlv"); if (b) b.onclick = () => { st.tab = "lv" + (n + 1); renderUnit(u.id); }; };
+  if (prev && prev.best != null) {
+    const lvv = levelOf(prev.best);
+    $("#lvq").innerHTML = `<div class="card result" style="--c:${u.color}"><div class="big">${prev.best}%</div><div><b>${L.name}-г гүйцэтгэсэн · ${lvv[1]} (${lvv[2]})</b><br><span class="mut">Түвшин бүрийг нэг удаа гүйцэтгэнэ. Дүн тань багшид хадгалагдсан.</span></div><div>${nextBtn()}</div></div>`;
+    wireNext(); return;
+  }
+  const intro = `${n === 2 ? "<b>2-р алхам:</b> " : ""}${qs.length} даалгавар. ⚠️ Энэ түвшинг <b>зөвхөн нэг удаа</b> гүйцэтгэнэ. Бүх даалгаврыг сайн бодоод “Шалгах” дар.`;
   runQuiz($("#lvq"), prep(qs), intro, (score) => {
     setU(u.id, (x) => {
       if (n === 1) { x.attempts = (x.attempts || 0) + 1; x.last = score; if (x.best == null || score > x.best) x.best = score; }
@@ -402,10 +409,10 @@ function levelPane(u, pane, n) {
     });
     const q = unitProg(rec, u.id), best = n === 1 ? q.best : n === 2 ? q.l2 : q.l3;
     setTimeout(() => {
-      const nx = n < 3 && lvOpen(q, n + 1);
+      const ag = $("#again"); if (ag) ag.remove();
       const box = $("#qres .result"); if (!box) return;
-      box.insertAdjacentHTML("beforeend", nx ? `<button class="btn" id="nxlv">${n + 1}-р түвшин нээгдлээ →</button>` : n < 3 && n === 2 && !q.lab ? `<div class="mut sm">3-р түвшинг нээхийн тулд дээрх лабораторийг гүйцэтгээрэй.</div>` : n < 3 ? `<div class="mut sm">${n + 1}-р түвшинг нээхийн тулд ${PASS}%-иас дээш оноо аваарай.</div>` : q.done ? `<div class="tag ok">🏅 Нэгжийг бүрэн дуусгалаа!</div>` : "");
-      const b = $("#nxlv"); if (b) b.onclick = () => { st.tab = "lv" + (n + 1); renderUnit(u.id); };
+      box.insertAdjacentHTML("beforeend", `<div>${n === 3 && q.done ? '<div class="tag ok" style="margin-bottom:8px">🏅 Нэгжийг бүрэн дуусгалаа!</div>' : n === 3 && !q.lab ? '<div class="mut sm" style="margin-bottom:8px">2-р түвшний лабораторийг хийж нэгжээ бүрэн дуусгаарай.</div>' : ""}${nextBtn()}</div>`);
+      wireNext();
     }, 0);
     return best;
   });
@@ -547,11 +554,11 @@ const LABS = {
       $("#fx").value = f;
       const go = () => {
         const f = $("#fx").value;
-        try { const v = ev(f), r = Math.round(v * 100) / 100; T.forEach((t, k) => { if (Math.abs(r - t[1]) < 0.01 && t[2].test(f.toUpperCase())) ok[k] = true; }); draw("", `${esc(f)} → <span style="color:var(--c);font-size:22px">${r}</span>`, f); if (ok.every(Boolean)) win("Бүх даалгаврыг томьёогоор зөв бодлоо!"); }
+        try { const v = ev(f), r = Math.round(v * 100) / 100; T.forEach((t, k) => { if (Math.abs(r - t[1]) < 0.01 && t[2].test(f.toUpperCase())) ok[k] = true; }); draw("", `${esc(f)} → <span style="color:var(--c);font-size:22px">${r}</span>`, ""); if (ok.every(Boolean)) win("Бүх даалгаврыг томьёогоор зөв бодлоо!"); }
         catch (e) { draw(e.message, "", f); }
-        $("#fx").focus();
+        $("#fx").focus(); $("#fx").select();
       };
-      $("#calc").onclick = go; $("#fx").onkeydown = (e) => e.key === "Enter" && go();
+      $("#calc").onclick = go; $("#fx").onkeydown = (e) => { if (e.key === "Enter") go(); };
     };
     draw();
   },
@@ -580,8 +587,8 @@ const LABS = {
       <div class="sm mut">${q ? res.length + " үр дүн" : "Нийт " + P.length + " хуудас индексжсэн"}</div>
       <div class="serp">${res.map(([p]) => `<div class="${good ? "hit" : ""}"><b>${esc(p[0])}</b><small>${esc(p[1])}</small></div>`).join("")}</div>
       ${good ? `<div class="win">✓ Яг зөв үр дүн! <button class="btn sm" id="nx">Дараагийн даалгавар →</button></div>` : ""}`;
-      const go = () => { q = $("#sq").value; draw(); $("#sq").focus(); };
-      $("#sgo").onclick = go; $("#sq").onkeydown = (e) => e.key === "Enter" && go();
+      const go = () => { q = $("#sq").value; draw(); $("#sq").focus(); $("#sq").select(); };
+      $("#sgo").onclick = go; $("#sq").onkeydown = (e) => { if (e.key === "Enter") go(); };
       const nx = $("#nx"); if (nx) nx.onclick = () => { ti++; q = ""; draw(); };
     };
     draw();
@@ -594,7 +601,7 @@ async function renderTeacher() {
   const tp = LS.get("tpin");
   if (!tp) {
     app.innerHTML = `<div class="wrap"><section class="card" style="max-width:520px;margin:30px auto"><div style="font-size:44px">👩‍🏫</div><h2>Багшийн нэвтрэх хэсэг</h2><p class="mut sm">Анги бүрийн сурагчдын ахиц, нууц тоо, нэгжийн нэгтгэл, хичээлийн холбоосыг харна. Зөвхөн багшийн нууц кодоор нэвтэрнэ.</p>
-    <label>Нууц код <input id="tpw" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false"><label class="sm mut" style="display:flex;gap:6px;align-items:center;font-weight:700;margin-top:6px"><input type="checkbox" id="tshow" style="width:auto;min-height:0"> Кодыг харуулах</label></label><div class="err" id="te"></div><button class="btn" id="tgo">Нэвтрэх</button></section></div>`;
+    <label for="tpw">Нууц код</label><input id="tpw" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" style="width:100%;margin-top:6px"><label class="sm mut" style="display:flex;gap:6px;align-items:center;font-weight:700;margin-top:8px"><input type="checkbox" id="tshow" style="width:auto;min-height:0"> Кодыг харуулах</label><div class="err" id="te"></div><button class="btn" id="tgo">Нэвтрэх</button></section></div>`;
     const go = async () => {
       const raw = $("#tpw").value.trim(), tries = [...new Set([raw, mnKey(raw)])].filter(Boolean);
       try {
@@ -606,7 +613,7 @@ async function renderTeacher() {
         LS.set("tpin", v); render();
       } catch (e) { $("#te").textContent = e.message === "Failed to fetch" ? "Сервертэй холбогдсонгүй." : e.message; }
     };
-    $("#tshow").onchange = (e) => ($("#tpw").type = e.target.checked ? "text" : "password"); $("#tgo").onclick = go; $("#tpw").onkeydown = (e) => e.key === "Enter" && go();
+    $("#tshow").onchange = (e) => ($("#tpw").type = e.target.checked ? "text" : "password"); $("#tgo").onclick = go; $("#tpw").onkeydown = (e) => { if (e.key === "Enter") go(); };
     return;
   }
   app.innerHTML = `<p class="loading">Сурагчдын мэдээлэл ачаалж байна…</p>`;
