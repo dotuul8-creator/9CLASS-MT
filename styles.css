@@ -235,3 +235,24 @@ footer{border-top:1px solid var(--line);color:var(--mut);font-size:13px;text-ali
 .loading{color:var(--mut);text-align:center;padding:60px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media (max-width:640px){.tabs{flex-wrap:nowrap;overflow-x:auto}.tab{flex:none;max-width:78vw}}
+/* ---- 3 түвшин, чимэглэл ---- */
+.uban{border-radius:20px;overflow:hidden;border:1px solid var(--line);margin:6px 0 14px;box-shadow:0 10px 40px -24px var(--c,#38bdf8);background:#06102a}
+.uban svg{display:block;width:100%;height:auto;max-height:170px}
+.lvdots{display:flex;gap:4px;justify-content:center;margin-top:6px}
+.ucard .lvdots{justify-content:flex-start}
+.lvdots span{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font:800 11px var(--fh,sans-serif);background:var(--soft);color:var(--mut);border:1px solid var(--line)}
+.lvdots span.on{background:var(--ok);color:#03101f;border-color:var(--ok);box-shadow:0 0 10px -2px var(--ok)}
+.lvtab .k{font-size:11px}
+.lvhead{margin-bottom:14px;padding:16px 18px}
+.lvsteps{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lvs{display:flex;align-items:center;gap:10px;padding:8px 14px 8px 8px;border-radius:14px;border:1px solid var(--line);background:rgba(2,6,17,.4)}
+.lvs b{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--soft);font-family:var(--fh,sans-serif)}
+.lvs span{font-weight:800;line-height:1.15}.lvs small{display:block;color:var(--mut);font-weight:700;font-size:12px}
+.lvs.cur{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 0 22px -8px var(--c)}
+.lvs.cur b{background:var(--c);color:#03101f}
+.lvs.ok b{background:var(--ok);color:#03101f}
+.lvln{flex:0 0 22px;height:2px;background:var(--line)}
+.locked{text-align:center;padding:36px 20px}
+#lvlab .lab{margin-bottom:16px}
+#lvlab .lab h2::before{content:"1-р алхам · ";color:var(--mut);font-size:.7em}
+@media (max-width:640px){.lvln{display:none}.lvs{flex:1 1 100%}}

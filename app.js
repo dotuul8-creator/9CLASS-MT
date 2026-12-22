@@ -71,8 +71,10 @@ function unitProg(r, id) {
   const x = ((r || {}).u || {})[id] || {};
   const n = U.find((u) => u.id === id).lessons.length;
   const ls = (x.lessons || []).length;
-  const pct = Math.round((ls / n) * 30 + (x.lab ? 10 : 0) + (x.best != null ? x.best * 0.6 : 0));
-  return { ls, n, lab: !!x.lab, best: x.best ?? null, attempts: x.attempts || 0, pct, done: ls >= n && !!x.lab && x.best != null };
+  const l2 = x.l2 && x.l2.best != null ? x.l2.best : null, l3 = x.l3 && x.l3.best != null ? x.l3.best : null;
+  const pct = Math.round((ls / n) * 20 + (x.best != null ? x.best * 0.3 : 0) + (x.lab ? 10 : 0) + (l2 != null ? l2 * 0.15 : 0) + (l3 != null ? l3 * 0.25 : 0));
+  const lv = [x.best != null, !!x.lab && l2 != null, l3 != null];
+  return { ls, n, lab: !!x.lab, best: x.best ?? null, l2, l3, lv, levels: lv.filter(Boolean).length, attempts: x.attempts || 0, pct, done: ls >= n && lv.every(Boolean) };
 }
 function overall(r) {
   const all = U.map((u) => unitProg(r, u.id));
@@ -85,7 +87,8 @@ function overall(r) {
     avg: q.length ? Math.round(q.reduce((s, x) => s + x.best, 0) / q.length) : null,
     done: all.filter((x) => x.done).length, final: fin ? fin.best : null, days: (r && r.days || []).length,
   };
-  o.xp = o.lessons * 10 + o.labs * 25 + all.reduce((s, x) => s + Math.round((x.best || 0) / 2), 0) + Math.round((o.final || 0) / 2) + o.days * 5;
+  o.levels = all.reduce((s, x) => s + x.levels, 0);
+  o.xp = o.lessons * 10 + o.labs * 25 + all.reduce((s, x) => s + Math.round(((x.best || 0) + (x.l2 || 0) + (x.l3 || 0)) / 2), 0) + Math.round((o.final || 0) / 2) + o.days * 5;
   return o;
 }
 const RANKS = [[0, "Шинэхэн"], [100, "Суралцагч"], [250, "Судлаач"], [450, "Мэргэжилтэн"], [650, "Мастер"], [850, "МТ баатар"]];
@@ -121,6 +124,21 @@ const heroArt = `<svg viewBox="0 0 460 380" aria-hidden="true"><defs><radialGrad
 <g transform="translate(330 300)"><rect width="110" height="48" rx="12" fill="#0b1733" stroke="#a78bfa" stroke-width="2"/><rect x="14" y="20" width="82" height="8" rx="4" fill="#1e293b"/><rect x="14" y="20" width="60" height="8" rx="4" fill="#a78bfa"/></g>
 <g transform="translate(150 300)" font-family="Exo 2,sans-serif"><rect width="130" height="48" rx="12" fill="#0b1733" stroke="#fbbf24" stroke-width="2"/><text x="65" y="31" font-size="18" font-weight="800" fill="#fde68a" text-anchor="middle">★ 450 XP</text></g></svg>`;
 
+
+// ---------- нэгжийн чимэглэл (SVG) ----------
+function unitArt(u) {
+  const c = u.color, g = `g${u.id}`;
+  const S = {
+    virus: `<g transform="translate(560 18)"><circle cx="70" cy="62" r="40" fill="url(#${g}b)" opacity=".9"/>${[0, 45, 90, 135, 180, 225, 270, 315].map((d) => `<g transform="rotate(${d} 70 62)"><line x1="70" y1="22" x2="70" y2="8" stroke="${c}" stroke-width="4" stroke-linecap="round"/><circle cx="70" cy="6" r="5" fill="${c}"/></g>`).join("")}<circle cx="58" cy="52" r="8" fill="#fff" opacity=".35"/><g transform="translate(150 30)"><rect width="150" height="96" rx="14" fill="#0b1733" stroke="${c}" stroke-width="2"/><polyline points="14,80 40,74 66,62 92,42 118,14 136,8" fill="none" stroke="${c}" stroke-width="4" stroke-linejoin="round"/><text x="12" y="26" font-size="13" font-weight="800" fill="#e0f2fe" font-family="JetBrains Mono,monospace">Vₙ=V₀(1+d)ⁿ</text></g><g transform="translate(330 22)"><path d="M40 0 L80 16 V50 C80 78 60 96 40 104 C20 96 0 78 0 50 V16Z" fill="#0b1733" stroke="#34d399" stroke-width="3"/><path d="M22 52 l13 13 24-26" stroke="#34d399" stroke-width="6" fill="none" stroke-linecap="round"/></g></g>`,
+    ip: `<g transform="translate(560 14)">${[[40, 30], [40, 110], [190, 70], [340, 30], [340, 110]].map(([x, y], i) => `<g><line x1="${x}" y1="${y}" x2="190" y2="70" stroke="${c}" stroke-width="3" stroke-dasharray="6 6" opacity=".7"/></g>`).join("")}${[[40, 30], [40, 110], [340, 30], [340, 110]].map(([x, y]) => `<g transform="translate(${x - 26} ${y - 18})"><rect width="52" height="34" rx="6" fill="#0b1733" stroke="${c}" stroke-width="2.5"/><rect x="18" y="36" width="16" height="4" rx="2" fill="${c}"/></g>`).join("")}<g transform="translate(150 46)"><rect width="80" height="48" rx="10" fill="url(#${g}b)"/>${[0, 1, 2, 3, 4].map((k) => `<circle cx="${14 + k * 13}" cy="34" r="3.5" fill="#e0f2fe"/>`).join("")}<text x="40" y="22" text-anchor="middle" font-size="12" font-weight="900" fill="#03101f" font-family="Exo 2,sans-serif">SWITCH</text></g></g>`,
+    robot: `<g transform="translate(570 14)"><rect x="0" y="0" width="120" height="132" rx="12" fill="#0b1733" stroke="${c}" stroke-width="2"/><rect x="38" y="12" width="44" height="18" rx="9" fill="none" stroke="${c}" stroke-width="2.5"/><path d="M60 30 v12" stroke="${c}" stroke-width="2.5"/><rect x="30" y="42" width="60" height="22" fill="none" stroke="${c}" stroke-width="2.5"/><path d="M60 64 v10" stroke="${c}" stroke-width="2.5"/><path d="M60 74 l26 16 -26 16 -26 -16z" fill="none" stroke="#fbbf24" stroke-width="2.5"/><path d="M60 106 v10" stroke="${c}" stroke-width="2.5"/><rect x="38" y="116" width="44" height="10" rx="5" fill="${c}"/><g transform="translate(160 10)">${[...Array(16)].map((_, k) => `<rect x="${(k % 4) * 32}" y="${Math.floor(k / 4) * 32}" width="28" height="28" rx="6" fill="${[5, 6, 10].includes(k) ? "#1e293b" : "#0b1733"}" stroke="${c}" stroke-opacity=".4"/>`).join("")}<path d="M14 110 V78 H46 V14 H110" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 6"/><text x="98" y="22" font-size="20">⭐</text><text x="2" y="122" font-size="22">🐢</text></g></g>`,
+    ribbon: `<g transform="translate(570 10)"><rect width="200" height="140" rx="10" fill="#e2e8f0"/><rect width="200" height="26" rx="10" fill="url(#${g}b)"/><rect x="0" y="16" width="200" height="10" fill="url(#${g}b)"/><rect x="18" y="38" width="110" height="12" rx="4" fill="#334155"/>${[60, 74, 88, 102, 116].map((y, k) => `<rect x="18" y="${y}" width="${[164, 150, 160, 120, 140][k]}" height="6" rx="3" fill="#94a3b8"/>`).join("")}<rect x="150" y="34" width="34" height="20" rx="4" fill="${c}" opacity=".5"/><g transform="translate(220 10)"><rect width="150" height="120" rx="12" fill="#0b1733" stroke="${c}" stroke-width="2"/><text x="16" y="30" font-size="13" font-weight="800" fill="#bae6fd" font-family="Exo 2,sans-serif">Гарчиг</text>${[48, 68, 88].map((y, k) => `<text x="${16 + k * 8}" y="${y}" font-size="11" fill="#94a3b8" font-family="Nunito,sans-serif">${["1. Бүлэг", "1.1 Дэд", "1.2 Дэд"][k]} ........ ${k + 3}</text>`).join("")}<text x="16" y="110" font-size="18" fill="${c}" font-family="serif">∑ ± α ≤</text></g></g>`,
+    bits: `<g transform="translate(570 10)">${[...Array(48)].map((_, k) => `<rect x="${(k % 8) * 18}" y="${Math.floor(k / 8) * 18}" width="16" height="16" rx="3" fill="hsl(${(k * 37) % 360},80%,${45 + (k % 3) * 8}%)" opacity="${0.35 + ((k * 7) % 10) / 15}"/>`).join("")}<g transform="translate(170 0)"><rect width="200" height="140" rx="14" fill="#0b1733" stroke="${c}" stroke-width="2"/><circle cx="150" cy="40" r="18" fill="#fbbf24"/><path d="M0 120 L60 60 L100 96 L140 70 L200 120 V126 Q200 140 186 140 H14 Q0 140 0 126Z" fill="url(#${g}b)"/><rect x="20" y="16" width="70" height="10" rx="5" fill="${c}" opacity=".6"/></g></g>`,
+    sheet: `<g transform="translate(560 10)"><rect width="220" height="140" rx="10" fill="#0b1733" stroke="${c}" stroke-width="2"/>${[0, 1, 2, 3, 4, 5].map((r) => [0, 1, 2, 3].map((k) => `<rect x="${10 + k * 52}" y="${10 + r * 21}" width="50" height="19" fill="${r === 0 ? c : "#111f3f"}" opacity="${r === 0 ? 0.55 : 1}"/>`).join("")).join("")}<text x="16" y="66" font-size="11" fill="#bae6fd" font-family="JetBrains Mono,monospace">=SUM(B2:B6)</text><g transform="translate(240 16)"><rect width="130" height="120" rx="12" fill="#0b1733" stroke="${c}" stroke-width="2"/>${[50, 80, 36, 96].map((h, k) => `<rect x="${16 + k * 28}" y="${106 - h}" width="20" height="${h}" rx="4" fill="url(#${g}b)"/>`).join("")}<polyline points="26,70 54,40 82,78 110,24" fill="none" stroke="#fbbf24" stroke-width="3"/></g></g>`,
+    search: `<g transform="translate(560 12)"><circle cx="70" cy="68" r="60" fill="none" stroke="${c}" stroke-width="2" opacity=".6"/><ellipse cx="70" cy="68" rx="26" ry="60" fill="none" stroke="${c}" stroke-width="2" opacity=".6"/><path d="M10 68 H130 M20 38 H120 M20 98 H120" stroke="${c}" stroke-width="2" opacity=".6"/><g transform="translate(160 18)"><rect width="210" height="40" rx="20" fill="#0b1733" stroke="${c}" stroke-width="2"/><text x="20" y="26" font-size="14" fill="#bae6fd" font-family="JetBrains Mono,monospace">“Туул гол”</text><circle cx="184" cy="20" r="9" fill="none" stroke="${c}" stroke-width="3"/><path d="M191 27 l7 7" stroke="${c}" stroke-width="3" stroke-linecap="round"/>${[56, 84, 112].map((y) => `<g><rect x="0" y="${y}" width="${y === 56 ? 190 : 160}" height="20" rx="6" fill="#111f3f"/><rect x="10" y="${y + 7}" width="${y === 56 ? 90 : 70}" height="6" rx="3" fill="${c}"/></g>`).join("")}</g><g transform="translate(108 86)"><rect width="30" height="52" rx="7" fill="#0b1733" stroke="#fbbf24" stroke-width="2.5"/><circle cx="15" cy="44" r="3" fill="#fbbf24"/></g></g>`,
+  };
+  return `<svg viewBox="0 0 960 160" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(u.title)}"><defs><linearGradient id="${g}a" x1="0" x2="1"><stop offset="0" stop-color="${c}" stop-opacity=".28"/><stop offset=".55" stop-color="#0b1733" stop-opacity=".2"/><stop offset="1" stop-color="${c}" stop-opacity=".12"/></linearGradient><linearGradient id="${g}b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c}"/><stop offset="1" stop-color="#818cf8"/></linearGradient><pattern id="${g}p" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="${c}" stroke-opacity=".12"/></pattern></defs><rect width="960" height="160" fill="url(#${g}a)"/><rect width="960" height="160" fill="url(#${g}p)"/><text x="36" y="104" font-size="88" font-weight="900" fill="${c}" opacity=".22" font-family="Exo 2,sans-serif">${u.code}</text><text x="40" y="132" font-size="15" font-weight="800" fill="#e0f2fe" opacity=".75" font-family="Nunito,sans-serif">${u.lessons.length} хичээл · 3 түвшин · лаборатори</text>${S[u.lab.type] || ""}</svg>`;
+}
 // ---------- навигаци ----------
 function nav() {
   const r = location.hash || "#/";
@@ -227,9 +245,9 @@ function unitCards() {
     return `<a class="ucard" href="#/unit/${u.id}" style="--c:${u.color}">
       <div class="top">${icon(u.id)}${mini(p.pct, u.color)}</div>
       <div class="n">${u.code} · Сурах бичиг ${u.pages}</div><h3>${esc(u.title)}</h3>
-      <div class="sm mut">Хичээл ${p.ls}/${p.n} · Лаб ${p.lab ? "✓" : "—"} · Сорил ${p.best != null ? p.best + "%" : "—"}</div>
+      <div class="sm mut">Хичээл ${p.ls}/${p.n} · Түвшин ${p.levels}/3</div>${lvDots(p)}
       <div>${state}</div>
-      <div class="segs">${[...Array(p.n)].map((_, i) => `<i class="${i < p.ls ? "on" : ""}"></i>`).join("")}<i class="${p.lab ? "on" : ""}"></i><i class="${p.best != null ? "on" : ""}"></i></div></a>`;
+      <div class="segs">${[...Array(p.n)].map((_, i) => `<i class="${i < p.ls ? "on" : ""}"></i>`).join("")}</div></a>`;
   }).join("")}
   <a class="ucard" href="#/quiz" style="--c:#fbbf24"><div class="top"><div class="ico">🏆</div>${o.final != null ? mini(o.final, "#fbbf24") : ""}</div><div class="n">Бонус · 21 асуулт</div><h3>Нэгтгэл сорил</h3><div class="sm mut">7 нэгжийн мэдлэгээ нэг дор шалгаарай</div><div>${o.final != null ? `<span class="tag ok">Шилдэг ${o.final}%</span>` : '<span class="tag">Эхлээгүй</span>'}</div></a></div>`;
 }
@@ -243,7 +261,7 @@ function renderHome() {
       <div class="sm mut" style="margin-top:4px">${o.xp} XP${rk.next ? ` · “${rk.next[1]}” цол хүртэл ${rk.next[0] - o.xp} XP` : " · Дээд цол!"}</div></section>
     <section class="card"><h3 style="margin-top:0">${next ? "Дараагийн алхам" : "Баяр хүргэе! 🎉"}</h3>
       ${next ? `<p class="mut">${next.code}. <b style="color:var(--ink)">${esc(next.title)}</b> — ${esc(next.goal)}</p><a class="btn" href="#/unit/${next.id}">Үргэлжлүүлэх →</a>` : `<p class="mut">Та 7 нэгжийг бүгдийг нь дуусгалаа. Нэгтгэл сорилоор мэдлэгээ бататгаарай.</p><a class="btn" href="#/quiz">Нэгтгэл сорил →</a>`}
-      <div class="stats" style="margin-top:14px"><div class="stat"><b>${o.lessons}/${o.lessonsTotal}</b><span>Хичээл</span></div><div class="stat"><b>${o.labs}/7</b><span>Лаборатори</span></div><div class="stat"><b>${o.quizzes}/7</b><span>Сорил</span></div><div class="stat"><b>${o.avg ?? "—"}${o.avg != null ? "%" : ""}</b><span>Дундаж</span></div></div></section>
+      <div class="stats" style="margin-top:14px"><div class="stat"><b>${o.lessons}/${o.lessonsTotal}</b><span>Хичээл</span></div><div class="stat"><b>${o.levels}/21</b><span>Түвшин</span></div><div class="stat"><b>${o.labs}/7</b><span>Лаборатори</span></div><div class="stat"><b>${o.avg ?? "—"}${o.avg != null ? "%" : ""}</b><span>Дундаж</span></div></div></section>
   </div>
   <h2>Нэгжүүд</h2>${unitCards()}</div>`;
 }
@@ -251,15 +269,15 @@ function renderHome() {
 // ---------- миний ахиц ----------
 function renderMe() {
   const o = overall(rec), rk = rankOf(o.xp);
-  const B = [["Анхны алхам", o.lessons >= 1], ["Онолч", o.lessons >= 14], ["Туршигч", o.labs >= 3], ["Лабораторийн мастер", o.labs === 7], ["Сорилын баатар", o.quizzes >= 4], ["Онц сурагч", o.avg != null && o.avg >= 90 && o.quizzes >= 3], ["Хагас зам", o.done >= 4], ["Нэгтгэл", o.final != null && o.final >= 70], ["Тууштай", o.days >= 5], ["МТ мастер", o.done === 7]];
+  const B = [["Анхны алхам", o.lessons >= 1], ["Онолч", o.lessons >= 14], ["Туршигч", o.labs >= 3], ["Лабораторийн мастер", o.labs === 7], ["Сорилын баатар", o.quizzes >= 4], ["Гурван түвшин", o.all.some((x) => x.l3 != null)], ["Түвшний аварга", o.levels >= 14], ["Онц сурагч", o.avg != null && o.avg >= 90 && o.quizzes >= 3], ["Хагас зам", o.done >= 4], ["Нэгтгэл", o.final != null && o.final >= 70], ["Тууштай", o.days >= 5], ["МТ мастер", o.done === 7]];
   app.innerHTML = `<div class="wrap"><h1>Миний ахиц</h1>
   <div class="dash"><section class="card"><div class="ringwrap">${ring(o.pct, 140)}<div><div class="rank">⭐ ${esc(rk.name)}</div><div class="mut">${o.xp} XP</div><div class="mut sm">${o.days} өдөр идэвхтэй суралцсан</div></div></div>
     <h3>Тэмдэгүүд</h3><div class="badges">${B.map(([b, on]) => `<span class="badge ${on ? "on" : ""}">${on ? "★ " : ""}${b}</span>`).join("")}</div></section>
   <section class="card"><h3 style="margin-top:0">Нэгж бүрийн дүн</h3>
-  <div class="scroll"><table class="t"><tr><th>Нэгж</th><th>Хичээл</th><th>Лаб</th><th>Сорил</th><th>Түвшин</th><th>Ахиц</th></tr>
-  ${U.map((u) => { const p = o.all[u.id - 1]; const lv = p.best != null ? levelOf(p.best) : null; return `<tr><td><a href="#/unit/${u.id}">${u.code} ${esc(u.short)}</a></td><td>${p.ls}/${p.n}</td><td>${p.lab ? "✓" : "—"}</td><td>${p.best != null ? p.best + "%" : "—"}</td><td>${lv ? lv[1] + " · " + lv[2] : "—"}</td><td style="min-width:110px"><div class="bar" style="--c:${u.color}"><i style="width:${p.pct}%"></i></div></td></tr>`; }).join("")}
-  <tr><td><a href="#/quiz">Нэгтгэл сорил</a></td><td></td><td></td><td>${o.final != null ? o.final + "%" : "—"}</td><td>${o.final != null ? levelOf(o.final)[1] : "—"}</td><td></td></tr></table></div>
-  <p class="hint">Нэгжийн ахиц = хичээл 30% + лаборатори 10% + сорил 60%. ${ONLINE ? "Таны ахиц багшид автоматаар илгээгддэг." : "Сервер тохируулаагүй тул ахиц зөвхөн энэ төхөөрөмжид хадгалагдаж байна."}</p></section></div></div>`;
+  <div class="scroll"><table class="t"><tr><th>Нэгж</th><th>Хичээл</th><th>1-р түвшин</th><th>2-р түвшин</th><th>3-р түвшин</th><th>Ахиц</th></tr>
+  ${U.map((u) => { const p = o.all[u.id - 1]; const f = (v) => (v != null ? `<span class="sc ${scC(v)}">${v}%</span>` : "—"); return `<tr><td><a href="#/unit/${u.id}">${u.code} ${esc(u.short)}</a></td><td>${p.ls}/${p.n}</td><td>${f(p.best)}</td><td>${f(p.l2)}${p.lab ? " 🧪" : ""}</td><td>${f(p.l3)}</td><td style="min-width:110px"><div class="bar" style="--c:${u.color}"><i style="width:${p.pct}%"></i></div></td></tr>`; }).join("")}
+  <tr><td><a href="#/quiz">Нэгтгэл сорил</a></td><td></td><td></td><td></td><td>${o.final != null ? o.final + "%" : "—"}</td><td></td><td></td></tr></table></div>
+  <p class="hint">Нэгжийн ахиц = хичээл 20% + 1-р түвшин 30% + 2-р түвшин 25% (лаборатори 10% + даалгавар 15%) + 3-р түвшин 25%. Дараагийн түвшин өмнөх түвшинд ${window.LEVEL_PASS || 60}%-иас дээш авахад нээгдэнэ. ${ONLINE ? "Таны ахиц багшид автоматаар илгээгддэг." : "Сервер тохируулаагүй тул ахиц зөвхөн энэ төхөөрөмжид хадгалагдаж байна."}</p></section></div></div>`;
 }
 
 function setU(id, f) { rec.u = rec.u || {}; const x = (rec.u[id] = rec.u[id] || { lessons: [], lab: false, best: null, attempts: 0 }); f(x); x.at = Date.now(); persist(); nav(); }
@@ -272,17 +290,16 @@ function renderUnit(id) {
   const read = ((rec.u || {})[id] || {}).lessons || [];
   app.innerHTML = `<div class="wrap" style="--c:${u.color}">
   <div class="crumbs"><a href="#/">Нүүр</a> › ${u.code}</div>
-  <div class="uhead">${icon(id)}<div><h1 style="margin:0;font-size:clamp(26px,4vw,42px)">${esc(u.title)}</h1><div class="mut sm">Сурах бичиг ${u.pages}-р хуудас · Нэгжийн ахиц ${p.pct}%</div></div></div>
+  <div class="uban">${unitArt(u)}</div><div class="uhead">${icon(id)}<div><h1 style="margin:0;font-size:clamp(26px,4vw,42px)">${esc(u.title)}</h1><div class="mut sm">Сурах бичиг ${u.pages}-р хуудас · Нэгжийн ахиц ${p.pct}%</div></div></div>
   <div class="card goal" style="padding:14px 18px">🎯 <b>Суралцахуйн зорилт:</b> ${esc(u.goal)}</div>
   <div class="tabs" role="tablist">
     ${u.lessons.map((l, i) => `<button class="tab" role="tab" data-t="t${i}" aria-selected="${st.tab === "t" + i}"><span class="k ${read.includes(i + 1) ? "ok" : ""}">${read.includes(i + 1) ? "✓" : i + 1}</span>${esc(l.title.length > 26 ? l.title.slice(0, 24) + "…" : l.title)}</button>`).join("")}
-    <button class="tab" role="tab" data-t="lab" aria-selected="${st.tab === "lab"}"><span class="k ${p.lab ? "ok" : ""}">${p.lab ? "✓" : "🧪"}</span>Лаборатори</button>
-    <button class="tab" role="tab" data-t="quiz" aria-selected="${st.tab === "quiz"}"><span class="k ${p.best != null ? "ok" : ""}">${p.best != null ? "✓" : "?"}</span>Сорил${p.best != null ? " · " + p.best + "%" : ""}</button>
+    ${LI.map((L, k) => { const sc = [p.best, p.lab ? p.l2 : null, p.l3][k], ok = p.lv[k], lock = !lvOpen(p, k + 1); return `<button class="tab lvtab" role="tab" data-t="lv${k + 1}" aria-selected="${st.tab === "lv" + (k + 1)}"><span class="k ${ok ? "ok" : ""}">${ok ? "✓" : lock ? "🔒" : L.n}</span>${L.name}${sc != null ? " · " + sc + "%" : ""}</button>`; }).join("")}
   </div><div id="pane"></div></div>`;
   $(".tabs").onclick = (e) => { const b = e.target.closest(".tab"); if (b) { st.tab = b.dataset.t; renderUnit(id); } };
   const pane = $("#pane");
-  if (st.tab === "lab") labPane(u, pane);
-  else if (st.tab === "quiz") quizPane(u, pane);
+  if (st.tab === "lab" || st.tab === "quiz") st.tab = st.tab === "lab" ? "lv2" : "lv1";
+  if (st.tab.startsWith("lv")) levelPane(u, pane, +st.tab.slice(2));
   else lessonPane(u, pane, +st.tab.slice(1));
 }
 function lessonPane(u, pane, i) {
@@ -360,15 +377,41 @@ function runQuiz(pane, qs, intro, onDone) {
     e.target.remove(); $("#qres").scrollIntoView({ behavior: "smooth", block: "center" });
   };
 }
-function quizPane(u, pane) {
-  const p = unitProg(rec, u.id);
-  runQuiz(pane, prep(u.quiz), `${u.quiz.length} асуулт. Бүгдэд нь хариулаад “Шалгах” дар.${p.best != null ? ` Шилдэг оноо: <b>${p.best}%</b> (${p.attempts} оролдлого).` : ""}`, (score) => {
-    setU(u.id, (x) => { x.attempts = (x.attempts || 0) + 1; x.last = score; if (x.best == null || score > x.best) x.best = score; });
-    return unitProg(rec, u.id).best;
+const LI = window.LEVEL_INFO || [{ n: 1, name: "1-р түвшин", sub: "" }, { n: 2, name: "2-р түвшин", sub: "" }, { n: 3, name: "3-р түвшин", sub: "" }];
+const PASS = window.LEVEL_PASS || 60;
+function lvOpen(p, n) { return n === 1 || (n === 2 ? (p.best ?? 0) >= PASS : p.lab && (p.l2 ?? 0) >= PASS); }
+const lvDots = (p) => `<div class="lvdots">${LI.map((L, k) => `<span class="${p.lv[k] ? "on" : ""}" title="${L.name}">${L.n}</span>`).join("")}</div>`;
+function levelPane(u, pane, n) {
+  const p = unitProg(rec, u.id), L = LI[n - 1];
+  const head = `<div class="lvhead card" style="--c:${u.color}"><div class="lvsteps">${LI.map((x, k) => `<div class="lvs ${p.lv[k] ? "ok" : ""} ${k + 1 === n ? "cur" : ""}"><b>${p.lv[k] ? "✓" : x.n}</b><span>${x.name}<small>${esc(x.sub)}</small></span></div>`).join('<i class="lvln"></i>')}</div><p class="mut" style="margin:10px 0 0">${L.emoji || ""} <b style="color:var(--ink)">${L.name} · ${esc(L.sub)}.</b> ${esc(L.desc || "")}</p></div>`;
+  if (!lvOpen(p, n)) {
+    const need = n === 2 ? `1-р түвшинд ${PASS}%-иас дээш оноо ав.` : `2-р түвшний лабораторийг гүйцэтгэж, даалгаварт ${PASS}%-иас дээш оноо ав.`;
+    pane.innerHTML = head + `<div class="card locked"><div style="font-size:46px">🔒</div><h2>${L.name} түгжээтэй байна</h2><p class="mut">Нээхийн тулд: ${need}</p><button class="btn" id="golv">${n === 2 ? "1" : "2"}-р түвшин рүү очих →</button></div>`;
+    $("#golv").onclick = () => { st.tab = "lv" + (n - 1); renderUnit(u.id); };
+    return;
+  }
+  pane.innerHTML = head + `<div id="lvlab"></div><div id="lvq"></div>`;
+  const qs = n === 1 ? u.quiz : n === 2 ? u.l2 : u.l3;
+  const key = n === 1 ? null : "l" + n, prev = n === 1 ? (p.best != null ? { best: p.best, attempts: p.attempts } : null) : ((rec.u || {})[u.id] || {})[key];
+  if (n === 2) labPane(u, $("#lvlab"));
+  const intro = `${n === 2 ? "<b>2-р алхам:</b> " : ""}${qs.length} даалгавар. Бүгдийг хийгээд “Шалгах” дар.${prev && prev.best != null ? ` Шилдэг оноо: <b>${prev.best}%</b> (${prev.attempts} оролдлого).` : ""}`;
+  runQuiz($("#lvq"), prep(qs), intro, (score) => {
+    setU(u.id, (x) => {
+      if (n === 1) { x.attempts = (x.attempts || 0) + 1; x.last = score; if (x.best == null || score > x.best) x.best = score; }
+      else { const y = (x[key] = x[key] || { best: null, attempts: 0 }); y.attempts++; y.last = score; if (y.best == null || score > y.best) y.best = score; }
+    });
+    const q = unitProg(rec, u.id), best = n === 1 ? q.best : n === 2 ? q.l2 : q.l3;
+    setTimeout(() => {
+      const nx = n < 3 && lvOpen(q, n + 1);
+      const box = $("#qres .result"); if (!box) return;
+      box.insertAdjacentHTML("beforeend", nx ? `<button class="btn" id="nxlv">${n + 1}-р түвшин нээгдлээ →</button>` : n < 3 && n === 2 && !q.lab ? `<div class="mut sm">3-р түвшинг нээхийн тулд дээрх лабораторийг гүйцэтгээрэй.</div>` : n < 3 ? `<div class="mut sm">${n + 1}-р түвшинг нээхийн тулд ${PASS}%-иас дээш оноо аваарай.</div>` : q.done ? `<div class="tag ok">🏅 Нэгжийг бүрэн дуусгалаа!</div>` : "");
+      const b = $("#nxlv"); if (b) b.onclick = () => { st.tab = "lv" + (n + 1); renderUnit(u.id); };
+    }, 0);
+    return best;
   });
 }
 function renderFinal() {
-  const qs = prep(U.flatMap((u) => shuffle(u.quiz).slice(0, 3).map((q) => ({ ...q, _u: u.short, _c: u.color }))));
+  const qs = prep(U.flatMap((u) => shuffle([...u.quiz, ...u.l2, ...u.l3]).slice(0, 3).map((q) => ({ ...q, _u: u.short, _c: u.color }))));
   app.innerHTML = `<div class="wrap"><div class="crumbs"><a href="#/">Нүүр</a> › Нэгтгэл сорил</div><h1>🏆 Нэгтгэл сорил</h1><div id="pane"></div></div>`;
   const f = rec.final;
   runQuiz($("#pane"), qs, `7 нэгжээс санамсаргүй сонгосон ${qs.length} асуулт.${f ? ` Шилдэг оноо: <b>${f.best}%</b> (${f.attempts} оролдлого).` : ""}`, (score) => {
@@ -596,13 +639,13 @@ function drawTeacher() {
   const list = T.list.filter((s) => s.school === T.school && s.cls === T.cls).sort((a, b) => a.name.localeCompare(b.name, "mn"));
   const act = list.filter((s) => !s.archived), arch = list.filter((s) => s.archived);
   const rows = act.map((s) => ({ s, o: overall(s.data) }));
-  const uAvg = U.map((u, i) => { const v = rows.map((r) => r.o.all[i].best).filter((x) => x != null); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; });
+  const uAvg = U.map((u, i) => { const v = rows.map((r) => r.o.all[i]).filter((x) => x.pct > 0).map((x) => x.pct); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; });
   const uDone = U.map((u, i) => rows.filter((r) => r.o.all[i].done).length);
   const avg = rows.length ? Math.round(rows.reduce((a, r) => a + r.o.pct, 0) / rows.length) : 0;
   const base = location.origin + location.pathname;
   const link = (id) => `${base}?s=${encodeURIComponent(T.school)}&c=${encodeURIComponent(T.cls)}#/${id ? "unit/" + id : ""}`;
   app.innerHTML = `<div class="wrap"><h1>Багшийн самбар</h1>
-  ${ONLINE ? "" : `<div class="card" style="border-color:var(--warn);margin-bottom:14px">⚠️ Сервер (Google Sheets) тохируулаагүй тул зөвхөн энэ төхөөрөмж дээр нэвтэрсэн сурагчид харагдана. <b>ЗААВАР.md</b>-г дагаж тохируулна уу.</div>`}
+  ${ONLINE ? "" : `<div class="card" style="border-color:var(--warn);margin-bottom:14px">⚠️ Сервер (Google Sheets) тохируулаагүй тул зөвхөн энэ төхөөрөмж дээр нэвтэрсэн сурагчид харагдана. <b>ZAAVAR.md</b>-г дагаж тохируулна уу.</div>`}
   <div class="tbar">
     <label>Сургууль <select id="tsch">${sch.map((s) => `<option ${s.name === T.school ? "selected" : ""}>${esc(s.name)}</option>`).join("") || "<option value=''>— Сурагч алга —</option>"}</select></label>
     <label>Анги бүлэг <select id="tcls">${(S?.classes || []).map((c) => `<option ${c === T.cls ? "selected" : ""}>${esc(c)}</option>`).join("") || "<option value=''>—</option>"}</select></label>
@@ -612,12 +655,12 @@ function drawTeacher() {
   <section class="card" style="padding:0;overflow:hidden"><div class="scroll"><table class="cls">
     <thead><tr><th>№</th><th style="text-align:left">Овог нэр</th><th>Нууц тоо</th>${U.map((u) => `<th title="${esc(u.title)}">${u.code}<br>${esc(u.short)}</th>`).join("")}<th>Нэгтгэл</th><th>Нийт</th><th>Сүүлд</th><th>Үйлдэл</th></tr></thead>
     <tbody>${rows.map(({ s, o }, k) => `<tr><td>${k + 1}</td><td class="nm">${esc(s.name)}${o.done === 7 ? ' <span style="color:var(--warn)">★</span>' : ""}</td><td><span class="pin">${esc(s.pin)}</span></td>
-      ${o.all.map((x) => `<td><span class="sc ${scC(x.best)}" title="Хичээл ${x.ls}/${x.n}, лаб ${x.lab ? "✓" : "—"}, ${x.attempts} оролдлого">${x.best != null ? x.best + "%" : x.ls ? x.ls + "/" + x.n : "—"}</span>${x.done ? "✓" : ""}</td>`).join("")}
+      ${o.all.map((x) => `<td><span class="sc ${scC(x.pct ? x.pct : null)}" title="Хичээл ${x.ls}/${x.n} · 1-р түвшин ${x.best ?? "—"}% · лаб ${x.lab ? "✓" : "—"} · 2-р түвшин ${x.l2 ?? "—"}% · 3-р түвшин ${x.l3 ?? "—"}%">${x.pct ? x.pct + "%" : "—"}</span>${x.done ? "✓" : ""}${lvDots(x)}</td>`).join("")}
       <td><span class="sc ${scC(o.final)}">${o.final != null ? o.final + "%" : "—"}</span></td><td><b>${o.pct}%</b></td><td>${ago(s.updated)}</td>
       <td><div class="acts"><button data-op="menu" data-k="${esc(s.key)}">Засах</button><button data-op="archive" data-k="${esc(s.key)}">Хасах</button><button class="del" data-op="delete" data-k="${esc(s.key)}">Устгах</button></div></td></tr>`).join("") || `<tr><td colspan="${U.length + 7}" style="padding:30px;color:var(--mut)">Энэ ангид бүртгэлтэй сурагч алга. Доорх холбоосыг сурагчдадаа илгээгээрэй.</td></tr>`}</tbody>
     ${rows.length ? `<tfoot><tr><td></td><td style="text-align:left">Дундаж / дуусгасан</td><td></td>${uAvg.map((v, i) => `<td><span class="sc ${scC(v)}">${v != null ? v + "%" : "—"}</span><div class="sm mut">${uDone[i]}/${rows.length}</div></td>`).join("")}<td></td><td>${avg}%</td><td></td><td></td></tr></tfoot>` : ""}
   </table></div></section>
-  <p class="hint">Нүдэнд нэгжийн сорилын шилдэг оноо (эсвэл уншсан хичээлийн тоо). ✓ — 4 хичээл, лаборатори, сорил бүгд гүйцэтгэсэн. Ногоон ≥80%, шар 60–79%, улаан &lt;60%.</p>
+  <p class="hint">Нүдэнд нэгжийн ахиц (%), доор нь гүйцэтгэсэн түвшнүүд (1 · 2 · 3). Хулганаа нүдэн дээр аваачвал түвшин бүрийн оноо харагдана. ✓ — 4 хичээл, 3 түвшин бүгд гүйцэтгэсэн. Ногоон ≥80%, шар 60–79%, улаан &lt;60%.</p>
   ${arch.length ? `<details class="card sec"><summary>Хасагдсан сурагчид (${arch.length})</summary>${arch.map((s) => `<div class="crow"><span>${esc(s.name)} · <span class="pin">${esc(s.pin)}</span></span><div class="acts"><button data-op="restore" data-k="${esc(s.key)}">Сэргээх</button><button class="del" data-op="delete" data-k="${esc(s.key)}">Бүр мөсөн устгах</button></div></div>`).join("")}</details>` : ""}
   <section class="sec"><h2>Цахим хичээлийн холбоос — ${esc(T.school || "…")} ${esc(T.cls)}</h2>
     <p class="hint">Холбоос нь сургууль, анги бүлгийг урьдчилан бөглөнө. Сурагч зөвхөн нэр, нууц тоогоо оруулна. Анги бүлгээ дээрээс сольж бусад бүлгийн холбоосыг авна.</p>
@@ -631,7 +674,7 @@ function drawTeacher() {
   $("#tcls").onchange = (e) => { T.cls = e.target.value; drawTeacher(); };
   $("#trf").onclick = renderTeacher;
   $("#tout").onclick = () => { LS.del("tpin"); render(); };
-  $("#tcp").onclick = () => copy([T.school + " " + T.cls, ["№", "Овог нэр", "Нууц тоо", ...U.map((u) => u.code + " " + u.short), "Нэгтгэл", "Нийт %"].join("\t"), ...rows.map(({ s, o }, k) => [k + 1, s.name, s.pin, ...o.all.map((x) => x.best ?? ""), o.final ?? "", o.pct].join("\t"))].join("\n"), "Хүснэгт хуулагдлаа — Excel-д буулгана уу");
+  $("#tcp").onclick = () => copy([T.school + " " + T.cls, ["№", "Овог нэр", "Нууц тоо", ...U.flatMap((u) => [u.code + " " + u.short + " %", u.code + " 1-р түв.", u.code + " 2-р түв.", u.code + " 3-р түв."]), "Нэгтгэл", "Нийт %"].join("\t"), ...rows.map(({ s, o }, k) => [k + 1, s.name, s.pin, ...o.all.flatMap((x) => [x.pct, x.best ?? "", x.l2 ?? "", x.l3 ?? ""]), o.final ?? "", o.pct].join("\t"))].join("\n"), "Хүснэгт хуулагдлаа — Excel-д буулгана уу");
   $("#cpall").onclick = () => copy([`${T.school} ${T.cls} — МТ IX цахим хичээл`, "Нүүр: " + link(0), ...U.map((u) => `${u.code}. ${u.title}: ${link(u.id)}`)].join("\n"), "Бүх холбоос хуулагдлаа");
   $$("[data-copy]").forEach((b) => (b.onclick = () => copy(b.dataset.copy)));
   app.onclick = async (e) => { const b = e.target.closest("button[data-op]"); if (!b) return; const s = T.list.find((x) => x.key === b.dataset.k); if (s) await tAction(b.dataset.op, s); };
